@@ -7,11 +7,11 @@
 <meta name="theme-color" content="#1C2B33">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="冷媒拾い出し">
+<meta name="apple-mobile-web-app-title" content="配管材集計用">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="icon" type="image/png" href="./icon-192.png">
-<title>冷媒配管 拾い出し</title>
+<title>配管材集計用</title>
 <style>
 :root{--bg:#ECEEEB;--card:#fff;--ink:#1C2B33;--mute:#5B6A70;--cu:#B4582B;--cuInk:#fff;--line:#C9CFCB;--warn:#B3261E;--ok:#2E6B45;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14201F;--card:#1D2C2B;--ink:#E8EEEC;--mute:#9DB0AC;--cu:#E08A5A;--cuInk:#1A1008;--line:#34484A;--warn:#FF8A80;--ok:#7CCB9B;color-scheme:dark}}
@@ -63,7 +63,7 @@ textarea{width:100%;min-height:90px}
 </style>
 </head>
 <body>
-<header><h1 id="t">冷媒配管 拾い出し</h1><span class="tag" id="clrtag">余裕3mm基準</span></header>
+<header><h1 id="t">配管材集計用</h1><span class="tag" id="clrtag">余裕3mm基準</span></header>
 <main id="app"></main>
 <script>
 /* LOGIC-START ===== 計算・集計・Excel作成（画面に依存しない部分。tests/ がここだけを読み込んで検証する） ===== */
@@ -205,7 +205,7 @@ const fmtR=x=>isFinite(x)?R1(x):'—';
 function render(){
   const act=document.activeElement,fk=act&&act.dataset&&act.dataset.fk,pos=act&&act.selectionStart;
   const s=site();
-  document.getElementById('t').textContent=s?s.name:'冷媒配管 拾い出し';
+  document.getElementById('t').textContent=s?s.name:'配管材集計用';
   document.getElementById('clrtag').textContent='余裕'+db.clr+'mm'+(db.clr==3?'基準':'');
   $app.innerHTML=s?siteView(s):homeView();
   if(fk){const el=$app.querySelector(`[data-fk="${fk}"]`);if(el){el.focus();try{el.setSelectionRange(pos,pos)}catch(e){}}}
