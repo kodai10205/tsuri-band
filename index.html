@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#1C2B33">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="冷媒拾い出し">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" type="image/png" href="./icon-192.png">
+<title>冷媒配管 拾い出し</title>
+<style>
+:root{--bg:#ECEEEB;--card:#fff;--ink:#1C2B33;--mute:#5B6A70;--cu:#B4582B;--cuInk:#fff;--line:#C9CFCB;--warn:#B3261E;--ok:#2E6B45;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14201F;--card:#1D2C2B;--ink:#E8EEEC;--mute:#9DB0AC;--cu:#E08A5A;--cuInk:#1A1008;--line:#34484A;--warn:#FF8A80;--ok:#7CCB9B;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14201F;--card:#1D2C2B;--ink:#E8EEEC;--mute:#9DB0AC;--cu:#E08A5A;--cuInk:#1A1008;--line:#34484A;--warn:#FF8A80;--ok:#7CCB9B;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "BIZ UDPGothic","Hiragino Sans","Noto Sans JP",sans-serif}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--ink);color:var(--bg);padding:10px 14px;display:flex;gap:10px;align-items:center}
+header h1{font-size:17px;margin:0;flex:1}
+.tag{background:var(--cu);color:var(--cuInk);font-weight:700;font-size:13px;padding:2px 10px;border-radius:99px}
+main{max-width:760px;margin:0 auto;padding:12px 12px 80px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin:0 0 12px}
+button,select,input,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:46px;padding:6px 10px}
+button{cursor:pointer;font-weight:600}
+button.p{background:var(--cu);color:var(--cuInk);border-color:var(--cu)}
+button.d{color:var(--warn)}
+button.on{background:var(--ink);color:var(--bg)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--cu);outline-offset:1px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 8px}
+.row>*{flex:1 1 auto}
+.row .s{flex:0 0 auto}
+h2{font-size:17px;margin:4px 0 8px}
+.lab{font-size:13px;color:var(--mute);display:block}
+.pipe{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px;margin:0 0 8px}
+.pipe label{display:block}
+.pipe select,.pipe input{width:100%}
+.res{background:var(--bg);border-radius:8px;padding:8px 10px;font-size:14px}
+.res b{font-weight:700}
+.warn{color:var(--warn);font-weight:700}
+.ok{color:var(--ok);font-weight:700}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:520px;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:6px 6px;text-align:left;white-space:nowrap}
+tr[data-a]{cursor:pointer}
+.nav{position:fixed;left:0;right:0;bottom:0;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:1px solid var(--line);display:flex;gap:6px}
+.nav button{flex:1}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}
+.chips button{flex:0 0 auto}
+.chips.wrapchips{flex-wrap:wrap;overflow-x:visible}
+textarea{width:100%;min-height:90px}
+.printonly{display:none}
+@media print{
+  :root{--bg:#fff;--card:#fff;--ink:#000;--mute:#333;--line:#999;color-scheme:light}
+  header{position:static}header .tag{border:1px solid #000}
+  .nav,.noprint{display:none!important}.printonly{display:block}
+  main{padding:0;max-width:none}.card{border:none;padding:0;margin:0 0 14px;break-inside:avoid}
+  table{min-width:0;font-size:12px}tr[data-a]{cursor:auto}
+}
+</style>
+</head>
+<body>
+<header><h1 id="t">冷媒配管 拾い出し</h1><span class="tag" id="clrtag">余裕3mm基準</span></header>
+<main id="app"></main>
+<script>
+/* LOGIC-START ===== 計算・集計・Excel作成（画面に依存しない部分。tests/ がここだけを読み込んで検証する） ===== */
+const APP_VERSION='v2（2026-12-16）';
+/* ===== 材料マスタ ===== */
+const MASTER={
+  sizes:[6.35,9.52,12.7,15.88,19.05,22.2,25.4,28.58,31.75,34.92,38.1],
+  names:{6.35:'2分',9.52:'3分',12.7:'4分',15.88:'5分',19.05:'6分',22.2:'7分',25.4:'8分'},
+  ins:[8,10,15,20],
+  /* 保温込み外径：因幡電機 被覆銅管仕様書（2022/6/21）の保温材外径。載っていない組み合わせは選べない */
+  insOD:{8:{6.35:24,9.52:27},10:{6.35:28,9.52:31,12.7:34,15.88:37,19.05:41,22.2:44,25.4:47,28.58:50,31.75:53,34.92:57,38.1:60},15:{6.35:38,9.52:41,12.7:44,15.88:47},20:{6.35:48,9.52:51,12.7:54,15.88:57,19.05:61,22.2:64,25.4:67,28.58:70,31.75:73,34.92:76,38.1:80}},
+  /* 吊りバンド：丸井産業 B1吊バンド（鋼管用・電気亜鉛メッキ）の内径 */
+  bands:[[15,21.7],[20,27.2],[25,34],[32,42.7],[40,48.6],[50,60.5],[65,76.3],[80,89.1],[100,114.3],[125,139.8],[150,165.2],[200,216.3],[250,267.4],[300,318.5]].map(([n,id])=>({name:n+'A',id})),
+  units:{s:{label:'4m直管',m:4,unit:'本'},c:{label:'20m巻物',m:20,unit:'巻'}},
+  source:'保温込み外径：因幡電機 被覆銅管仕様書／吊りバンド：丸井産業 B1吊バンド（鋼管用・電気亜鉛メッキ）'
+};
+const R1=x=>Math.round(x*10)/10;
+const odOf=(s,i)=>(MASTER.insOD[i]||{})[s];
+const availIns=s=>MASTER.ins.filter(i=>odOf(s,i));
+const sizeName=v=>MASTER.names[v]||'';
+const layoutName=n=>n==2?'2本（合計）':n==3?'3本 三角積み':'4本 2本横並び×2段';
+/* 配管を束ねた全体が収まる最小円の直径（mm）。d：保温込み外径の配列
+   3本：互いに接する三角積み。4本：1・2本目が下段、3本目は1本目の上、4本目は2本目の上。
+   横の間隔は下段・上段のうち広い方に合わせる（上段が太くても重ならない） */
+function enclose(d){
+  const r=d.map(x=>x/2),[a,b,c]=r;
+  let P;
+  if(d.length==4){const w=Math.max(a+b,c+r[3]);P=[[0,0,a],[w,0,b],[0,a+c,c],[w,b+r[3],r[3]]]}
+  else{const ab=a+b,ac=a+c,bc=b+c,cx=(ac*ac-bc*bc+ab*ab)/(2*ab),cy=Math.sqrt(Math.max(0,ac*ac-cx*cx));P=[[0,0,a],[ab,0,b],[cx,cy,c]]}
+  const f=(x,y)=>Math.max(...P.map(([px,py,rr])=>Math.hypot(x-px,y-py)+rr));
+  const S=2*r.reduce((x,y)=>x+y,0),tern=g=>{let lo=-S,hi=S;for(let i=0;i<60;i++){const m1=lo+(hi-lo)/3,m2=hi-(hi-lo)/3;g(m1)<g(m2)?hi=m2:lo=m1}return g((lo+hi)/2)};
+  return 2*tern(x=>tern(y=>f(x,y)));
+}
+/* 1つの配管組の計算。clr：クリアランス(mm) */
+function calcGroup(g,clr){
+  g.pipes.forEach(p=>{const a=availIns(p.s);if(a.length&&!a.includes(p.i))p.i=a[0]});
+  const ods=g.pipes.map(p=>odOf(p.s,p.i));
+  const bad=ods.some(x=>!x);
+  const base=bad?NaN:g.n==2?ods[0]+ods[1]:enclose(ods);
+  const need=base+clr;
+  const band=bad?null:MASTER.bands.find(b=>b.id>=need)||null;
+  const len=Math.max(0,...g.pipes.map(p=>+p.l||0));
+  const raw=len*1000/g.pitch,req=Math.ceil(raw-1e-9);
+  return{ods,base,need,band,len,raw,req,bad};
+}
+/* 現場の系統別集計。P：冷媒管（サイズ・保温厚・形態ごと）、H：吊りバンド（配管組ごと）。係数は注文数量にだけ掛ける */
+function summary(s,clr){
+  const P=[],H=[];
+  for(const y of s.systems){
+    const m={};
+    for(const g of y.groups){
+      for(const p of g.pipes){if(!(+p.l>0))continue;const k=p.s+'|'+p.i+'|'+p.f;(m[k]=m[k]||{sys:y.name,sid:y.id,s:p.s,i:p.i,f:p.f,len:0}).len+=+p.l}
+      const c=calcGroup(g,clr);if(!c.len)continue;
+      H.push({sys:y.name,sid:y.id,n:g.n,combo:g.pipes.map(p=>p.s+'/'+p.i).join(' + '),ods:c.ods,base:c.base,need:c.need,band:c.band,pitch:g.pitch,len:c.len,req:c.req,ord:Math.ceil(c.req*s.factor-1e-9)});
+    }
+    for(const r of Object.values(m)){r.u=MASTER.units[r.f].m;r.ord=Math.ceil(r.len*s.factor/r.u-1e-9);P.push(r)}
+  }
+  return{P,H};
+}
+/* 全体集計。系統別の注文数量を足し合わせるので、系統別の合計と全体は必ず一致する */
+function totals(P,H){
+  const m={};for(const r of P){const k=r.s+'|'+r.i+'|'+r.f;const a=m[k]=m[k]||{sys:'全系統',s:r.s,i:r.i,f:r.f,u:r.u,len:0,ord:0};a.len+=r.len;a.ord+=r.ord}
+  const h={};for(const r of H){const k=r.band?r.band.name:'x'+r.combo;const a=h[k]=h[k]||{sys:'全系統',combo:r.band?'（系統の合計）':r.combo,need:r.need,band:r.band,req:0,ord:0};a.req+=r.req;a.ord+=r.ord;a.need=Math.max(a.need,r.need)}
+  const pr=Object.values(m).sort((a,b)=>a.s-b.s||a.i-b.i||a.f.localeCompare(b.f));
+  const hr=Object.values(h).sort((a,b)=>(a.band?a.band.id:1e9)-(b.band?b.band.id:1e9));
+  return{pr,hr};
+}
+/* ===== Excel（.xlsx）作成：外部ライブラリなし・オフラインで動く ===== */
+function crc32(u8){let t=crc32.t;if(!t){t=crc32.t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}}let c=0xFFFFFFFF;for(let i=0;i<u8.length;i++)c=t[(c^u8[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+function zipStore(files){ // 無圧縮のzip。files：[{name,data(文字列)}]
+  const enc=new TextEncoder(),parts=[],cd=[];let off=0;
+  for(const f of files){
+    const n=enc.encode(f.name),d=enc.encode(f.data),crc=crc32(d);
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(12,0x21,true);h.setUint32(14,crc,true);h.setUint32(18,d.length,true);h.setUint32(22,d.length,true);h.setUint16(26,n.length,true);
+    parts.push(new Uint8Array(h.buffer),n,d);
+    const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(14,0x21,true);c.setUint32(16,crc,true);c.setUint32(20,d.length,true);c.setUint32(24,d.length,true);c.setUint16(28,n.length,true);c.setUint32(42,off,true);
+    cd.push(new Uint8Array(c.buffer),n);off+=30+n.length+d.length;
+  }
+  const cdSize=cd.reduce((a,b)=>a+b.length,0),e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cdSize,true);e.setUint32(16,off,true);
+  const all=[...parts,...cd,new Uint8Array(e.buffer)],out=new Uint8Array(all.reduce((a,b)=>a+b.length,0));let p=0;for(const a of all){out.set(a,p);p+=a.length}
+  return out;
+}
+const xesc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'');
+/* rows：行の配列。セルは 文字列・数値・null・{v,s}（s：書式番号 1見出し 2表の見出し 3枠 4枠+小数1桁 5枠+太字 6太字） */
+function sheetXml(rows,widths){
+  const col=i=>String.fromCharCode(65+i);
+  const body=rows.map((row,ri)=>'<row r="'+(ri+1)+'">'+row.map((cell,ci)=>{
+    if(cell==null)return'';const o=typeof cell=='object'?cell:{v:cell},ref=col(ci)+(ri+1),s=o.s?' s="'+o.s+'"':'';
+    if(o.v==null||o.v==='')return'<c r="'+ref+'"'+s+'/>';
+    return typeof o.v=='number'&&isFinite(o.v)?'<c r="'+ref+'"'+s+'><v>'+o.v+'</v></c>':'<c r="'+ref+'"'+s+' t="inlineStr"><is><t xml:space="preserve">'+xesc(o.v)+'</t></is></c>';
+  }).join('')+'</row>').join('');
+  return'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><cols>'+widths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+body+'</sheetData><pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
+}
+const XLSX_STYLES='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="0.0"/></numFmts><fonts count="3"><font><sz val="11"/><name val="Yu Gothic"/><family val="3"/><charset val="128"/></font><font><b/><sz val="11"/><name val="Yu Gothic"/><family val="3"/><charset val="128"/></font><font><b/><sz val="14"/><name val="Yu Gothic"/><family val="3"/><charset val="128"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE3E7E4"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF999999"/></left><right style="thin"><color rgb="FF999999"/></right><top style="thin"><color rgb="FF999999"/></top><bottom style="thin"><color rgb="FF999999"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+/* 現場1件分のExcelを作る。戻り値はファイルの中身（Uint8Array） */
+function buildXlsx(s,clr,today){
+  const {P,H}=summary(s,clr),{pr,hr}=totals(P,H),U=MASTER.units;
+  const hd=a=>a.map(v=>({v,s:2})),c=v=>({v,s:3}),n1=v=>({v:R1(v),s:4}),b=v=>({v,s:5});
+  const info=t=>[[{v:t,s:1}],['現場名・工事名',s.name],['作成日',s.created,null,'出力日',today],['予備用係数',s.factor,'注文数量にだけ掛けています（必要延長・必要数量はそのまま）'],['クリアランス(mm)',clr],['出典',MASTER.source],['発注前に内容を確認してください。'],[]];
+  const pipeRows=[...info('冷媒管 拾い出し'),[{v:'■ 系統別',s:6}],
+    hd(['系統','サイズ(mm)','呼び','保温厚(mm)','注文形態','必要延長(m)','予備用係数','係数適用後(m)','注文単位(m)','注文数量','単位']),
+    ...P.map(r=>[c(r.sys),c(r.s),c(sizeName(r.s)),c(r.i),c(U[r.f].label),n1(r.len),n1(s.factor),n1(r.len*s.factor),c(r.u),b(r.ord),c(U[r.f].unit)]),
+    [],[{v:'■ 全体（系統別の注文数量の合計）',s:6}],
+    hd(['','サイズ(mm)','呼び','保温厚(mm)','注文形態','必要延長(m)','予備用係数','係数適用後(m)','注文単位(m)','注文数量','単位']),
+    ...pr.map(r=>[c('全系統'),c(r.s),c(sizeName(r.s)),c(r.i),c(U[r.f].label),n1(r.len),n1(s.factor),n1(r.len*s.factor),c(r.u),b(r.ord),c(U[r.f].unit)])];
+  const bandRows=[...info('吊りバンド 拾い出し'),[{v:'■ 系統別（配管組ごと）',s:6}],
+    hd(['系統','配管（サイズ/保温）','配置','保温込み外径(mm)','束の外接径(mm)','必要内径(mm)','規格','バンド内径(mm)','吊りピッチ(mm)','延長(m)','必要数量(個)','予備用係数','注文数量(個)']),
+    ...H.map(r=>[c(r.sys),c(r.combo),c(layoutName(r.n)),c(r.ods.map(R1).join(' + ')),n1(r.base),n1(r.need),c(r.band?r.band.name:'該当なし'),c(r.band?r.band.id:''),c(r.pitch),n1(r.len),c(r.req),n1(s.factor),b(r.ord)]),
+    [],[{v:'■ 全体（規格ごと。系統別の注文数量の合計）',s:6}],
+    hd(['規格','バンド内径(mm)','最大の必要内径(mm)','必要数量(個)','注文数量(個)']),
+    ...hr.map(r=>[c(r.band?r.band.name:'該当なし（'+r.combo+'）'),c(r.band?r.band.id:''),n1(r.need),c(r.req),b(r.ord)])];
+  const ct='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>';
+  const rels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+  const wb='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="冷媒管" sheetId="1" r:id="rId1"/><sheet name="吊りバンド" sheetId="2" r:id="rId2"/></sheets></workbook>';
+  const wbRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+  return zipStore([{name:'[Content_Types].xml',data:ct},{name:'_rels/.rels',data:rels},{name:'xl/workbook.xml',data:wb},{name:'xl/_rels/workbook.xml.rels',data:wbRels},{name:'xl/styles.xml',data:XLSX_STYLES},
+    {name:'xl/worksheets/sheet1.xml',data:sheetXml(pipeRows,[18,11,7,11,11,12,11,13,11,10,6])},
+    {name:'xl/worksheets/sheet2.xml',data:sheetXml(bandRows,[18,26,20,22,14,13,12,14,13,9,12,11,12])}]);
+}
+/* LOGIC-END */
+
+/* ===== 状態と保存（IndexedDB） ===== */
+let db={sites:[],clr:3,cur:null,sys:null,tab:'in',mode:'sys',sort:'sys',hide:[]};
+const uid=()=>Math.random().toString(36).slice(2,9);
+let idb=null,timer=null;
+function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open('refrig-takeoff',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function load(){try{idb=await openDB();const v=await new Promise((res,rej)=>{const q=idb.transaction('k').objectStore('k').get('db');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)});if(v){const pv=JSON.parse(v);if(!pv.clrV)pv.clr=3;pv.clrV=1;db=Object.assign(db,pv);if(!Array.isArray(db.hide))db.hide=[]}}catch(e){console.warn('保存領域を使えません',e)}render()}
+function save(){clearTimeout(timer);timer=setTimeout(()=>{try{if(idb)idb.transaction('k','readwrite').objectStore('k').put(JSON.stringify(db),'db')}catch(e){console.warn(e)}},150)}
+/* ===== 画面 ===== */
+const $app=document.getElementById('app');
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const site=()=>db.sites.find(s=>s.id===db.cur);
+const findG=id=>{for(const s of db.sites)for(const y of s.systems)for(const g of y.groups)if(g.id===id)return g};
+const sizeLabel=v=>v+(MASTER.names[v]?'（'+MASTER.names[v]+'）':'');
+const opts=(arr,cur,fn=x=>x)=>arr.map(x=>`<option value="${x}"${x==cur?' selected':''}>${esc(fn(x))}</option>`).join('');
+const newGroup=n=>({id:uid(),n,pitch:2000,pipes:Array.from({length:n},(_,i)=>({s:i?15.88:9.52,i:10,l:0,f:'s'}))});
+const fmtR=x=>isFinite(x)?R1(x):'—';
+function render(){
+  const act=document.activeElement,fk=act&&act.dataset&&act.dataset.fk,pos=act&&act.selectionStart;
+  const s=site();
+  document.getElementById('t').textContent=s?s.name:'冷媒配管 拾い出し';
+  document.getElementById('clrtag').textContent='余裕'+db.clr+'mm'+(db.clr==3?'基準':'');
+  $app.innerHTML=s?siteView(s):homeView();
+  if(fk){const el=$app.querySelector(`[data-fk="${fk}"]`);if(el){el.focus();try{el.setSelectionRange(pos,pos)}catch(e){}}}
+}
+function homeView(){
+  return `<div class="row noprint"><button class="p" data-a="site-new">＋ 現場を追加</button></div>
+  ${db.sites.length?db.sites.map(s=>`<div class="card"><h2>${esc(s.name)}</h2><div class="lab">系統 ${s.systems.length} ／ 作成日 ${esc(s.created)}</div><div class="row"><button class="p" data-a="site-open" data-id="${s.id}">開く</button><button data-a="site-dup" data-id="${s.id}">複製</button><button class="d" data-a="site-del" data-id="${s.id}">削除</button></div></div>`).join(''):'<div class="card">現場がまだありません。「現場を追加」から始めます。</div>'}
+  <div class="card"><h2>設定・バックアップ</h2>
+  <label class="lab">吊りバンドのクリアランス（mm・基準3mm）</label>
+  <input data-set="clr" data-fk="clr" inputmode="decimal" value="${db.clr}">
+  <label class="lab" style="margin-top:10px">使うサイズ（タップで表示・非表示。入力済みのサイズは非表示にしても残ります）</label>
+  <div class="chips wrapchips">${MASTER.sizes.map(v=>`<button class="${db.hide.includes(v)?'':'on'}" data-a="hide" data-v="${v}">${esc(sizeLabel(v))}</button>`).join('')}</div>
+  <div class="row" style="margin-top:8px"><button data-a="bk-show">バックアップ文字列を表示</button><button data-a="bk-load">貼り付けて復元</button></div>
+  <textarea id="bk" placeholder="ここにバックアップが表示されます。復元するときは貼り付けます。"></textarea>
+  <div class="lab">版 ${APP_VERSION}</div></div>`;
+}
+function siteView(s){
+  const y=s.systems.find(v=>v.id===db.sys);
+  const top=`<div class="row noprint"><button data-a="back">← 現場一覧</button><label class="s"><span class="lab">予備用係数（注文数量のみに適用）</span><select data-set="factor">${opts([1,1.1,1.2,1.3],s.factor,x=>x.toFixed(1))}</select></label></div>`;
+  const nav=`<div class="nav"><button class="${db.tab=='in'?'on':''}" data-a="tab" data-t="in">拾い出し</button><button class="${db.tab=='sum'?'on':''}" data-a="tab" data-t="sum">集計</button></div>`;
+  return top+(db.tab=='in'?inputView(s,y):sumView(s))+nav;
+}
+function inputView(s,y){
+  const chips=`<div class="chips">${s.systems.map(v=>`<button class="${v.id==db.sys?'on':''}" data-a="sys-open" data-id="${v.id}">${esc(v.name)}</button>`).join('')}<button class="p" data-a="sys-new">＋ 系統</button></div>`;
+  if(!y)return chips+'<div class="card">系統を追加してください（例：室外機A系統）。</div>';
+  return chips+`<div class="row"><button data-a="sys-ren">系統名を変更</button><button data-a="sys-dup">系統を複製</button><button class="d" data-a="sys-del">系統を削除</button></div>`
+   +y.groups.map(g=>groupView(g)).join('')
+   +`<div class="row"><button class="p" data-a="g-new" data-n="2">＋ 2本配管</button><button class="p" data-a="g-new" data-n="3">＋ 3本配管</button><button class="p" data-a="g-new" data-n="4">＋ 4本配管</button></div>`;
+}
+function groupView(g){
+  const c=calcGroup(g,db.clr);
+  const pipes=g.pipes.map((p,i)=>`<div class="pipe">
+   <label><span class="lab">サイズ</span><select data-set="s" data-g="${g.id}" data-i="${i}">${opts(MASTER.sizes.filter(v=>v==p.s||!db.hide.includes(v)),p.s,sizeLabel)}</select></label>
+   <label><span class="lab">保温厚</span><select data-set="i" data-g="${g.id}" data-i="${i}">${opts(availIns(p.s),p.i,x=>x+'mm')}</select></label>
+   <label><span class="lab">延長(m)</span><input data-set="l" data-fk="${g.id}l${i}" data-g="${g.id}" data-i="${i}" inputmode="decimal" value="${p.l||''}" placeholder="0"></label>
+   <label><span class="lab">注文形態</span><select data-set="f" data-g="${g.id}" data-i="${i}">${opts(['s','c'],p.f,x=>MASTER.units[x].label)}</select></label></div>`).join('');
+  const bandTxt=c.bad?'<span class="warn">この組み合わせの保温込み外径がマスタにありません</span>':c.band?`<span class="ok">${c.band.name}（内径${c.band.id}mm）</span>`:`<span class="warn">適合する吊りバンドがマスタにありません</span>`;
+  return `<div class="card"><h2>${g.n}本配管</h2>${pipes}
+   <div class="row"><span class="s lab">吊りピッチ(mm)</span><button class="s" data-a="pitch" data-g="${g.id}" data-d="-100">−100</button><input data-set="pitch" data-fk="${g.id}p" data-g="${g.id}" inputmode="numeric" value="${g.pitch}"><button class="s" data-a="pitch" data-g="${g.id}" data-d="100">＋100</button></div>
+   <div class="res">吊りバンド：${bandTxt}　必要数量 <b>${c.len?c.req+'個':'—'}</b><br>
+   <span class="lab">根拠：保温込み外径 ${c.ods.map(fmtR).join(' + ')} → ${g.n==2?'合計（2本）':g.n==3?'三角積みの外接円':'2本横並び×2段の外接円'} ${fmtR(c.base)}mm ＋ クリアランス${db.clr}mm ＝ 必要内径 ${fmtR(c.need)}mm${c.len?`／延長${c.len}m ÷ ${g.pitch}mm ＝ ${c.raw.toFixed(2)} → 切り上げ ${c.req}個`:''}</span></div>
+   <div class="row" style="margin-top:8px"><button data-a="g-dup" data-g="${g.id}">複製</button><button class="d" data-a="g-del" data-g="${g.id}">削除</button></div></div>`;
+}
+function sumView(s){
+  const {P,H}=summary(s,db.clr),tot=db.mode=='tot';
+  let pr=P,hr=H;
+  if(tot)({pr,hr}=totals(P,H));
+  const so=db.sort;
+  pr=[...pr].sort((a,b)=>so=='size'?a.s-b.s:so=='ins'?a.i-b.i:so=='qty'?b.ord-a.ord:so=='spec'?a.f.localeCompare(b.f):tot?0:a.sys.localeCompare(b.sys));
+  hr=[...hr].sort((a,b)=>so=='qty'?b.ord-a.ord:so=='spec'?(a.band?a.band.id:1e9)-(b.band?b.band.id:1e9):so=='size'||so=='ins'?a.need-b.need:tot?0:a.sys.localeCompare(b.sys));
+  const go=r=>tot?'':` data-a="row-go" data-id="${r.sid}"`;
+  return `<div class="printonly"><h2>${esc(s.name)}</h2><div>作成日 ${esc(s.created)}／出力日 ${new Date().toLocaleDateString('ja-JP')}／${tot?'全体集計':'系統別'}／予備用係数 ${s.factor.toFixed(1)}（注文数量のみ）／クリアランス ${db.clr}mm</div></div>
+  <div class="row noprint"><button class="${!tot?'on':''}" data-a="mode" data-m="sys">系統別</button><button class="${tot?'on':''}" data-a="mode" data-m="tot">全体</button>
+   <select data-set="sort">${[['sys','系統順'],['size','配管サイズ順'],['ins','保温厚順'],['spec','規格順'],['qty','数量順']].map(([v,l])=>`<option value="${v}"${v==so?' selected':''}>${l}</option>`).join('')}</select></div>
+  <div class="row noprint"><button class="p" data-a="xlsx">Excel出力</button><button data-a="print">印刷・PDF</button><button data-a="txt">テキスト出力</button></div>
+  <div class="card"><h2>冷媒管一覧</h2><div class="lab">係数 ${s.factor.toFixed(1)} は注文数量にのみ適用${tot?'':'<span class="noprint">／行をタップで明細へ</span>'}</div><div class="wrap"><table><tr><th>系統</th><th>サイズ</th><th>保温</th><th>形態</th><th>必要延長</th><th>係数</th><th>注文数量</th></tr>
+  ${pr.map(r=>`<tr${go(r)}><td>${esc(r.sys)}</td><td>${r.s}</td><td>${r.i}mm</td><td>${MASTER.units[r.f].label}</td><td>${R1(r.len)}m</td><td>${s.factor.toFixed(1)}</td><td><b>${r.ord}${MASTER.units[r.f].unit}</b></td></tr>`).join('')||'<tr><td colspan="7">延長を入力すると表示されます</td></tr>'}</table></div></div>
+  <div class="card"><h2>吊りバンド一覧</h2><div class="wrap"><table><tr><th>系統</th><th>配管（サイズ/保温）</th><th>必要内径</th><th>規格</th><th>必要数量</th><th>注文数量</th></tr>
+  ${hr.map(r=>`<tr${go(r)}><td>${esc(r.sys)}</td><td>${esc(r.combo)}</td><td>${fmtR(r.need)}mm</td><td>${r.band?r.band.name+'（内径'+r.band.id+'）':'<span class="warn">該当なし</span>'}</td><td>${r.req}個</td><td><b>${r.ord}個</b></td></tr>`).join('')||'<tr><td colspan="6">延長を入力すると表示されます</td></tr>'}</table></div>
+  <div class="lab">吊りバンド規格は丸井産業 B1吊バンド（鋼管用・電気亜鉛メッキ）の内径です。保温込み外径は因幡電機の被覆銅管仕様書の値です。クリアランスは3mm基準です（設定で変更できます）。発注前に確認してください。</div><textarea id="ex" class="noprint" placeholder="「テキスト出力」を押すと、系統別の材料一覧がここに出ます。選択してコピーできます。"></textarea></div>`;
+}
+/* Excelを渡す：スマホは共有メニュー（ファイルに保存・LINE等）、それ以外はダウンロード */
+async function deliverXlsx(s){
+  const today=new Date().toLocaleDateString('sv-SE');
+  const bytes=buildXlsx(s,db.clr,today),type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  const name=('拾い出し_'+s.name+'_'+today).replace(/[\\/:*?"<>|\s]+/g,'_')+'.xlsx';
+  const blob=new Blob([bytes],{type});
+  try{
+    const f=new File([blob],name,{type});
+    if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}
+  }catch(e){if(e&&e.name==='AbortError')return}
+  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);
+}
+/* ===== 操作 ===== */
+function dlg(msg,def,inp){return new Promise(res=>{const w=document.createElement('div');w.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px';w.innerHTML='<div class="card" style="width:100%;max-width:420px;margin:0"><p>'+esc(msg)+'</p>'+(inp?'<input id="dv" style="width:100%" value="'+esc(def||'')+'">':'')+'<div class="row" style="margin:8px 0 0"><button id="dn">キャンセル</button><button class="p" id="dy">OK</button></div></div>';document.body.appendChild(w);const i=w.querySelector('#dv');if(i)i.focus();const done=v=>{w.remove();res(v)};w.querySelector('#dn').onclick=()=>done(null);w.querySelector('#dy').onclick=()=>done(i?i.value:true)})}
+const ask=(m,d)=>dlg(m,d,true),sure=m=>dlg(m,'',false).then(v=>!!v);
+$app.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-a]');if(!b)return;const d=b.dataset,s=site(),y=s&&s.systems.find(v=>v.id==db.sys);
+  switch(d.a){
+    case'site-new':{const n=await ask('現場名・工事名');if(n){const x={id:uid(),name:n,created:new Date().toISOString().slice(0,10),factor:1,systems:[]};db.sites.unshift(x);db.cur=x.id;db.sys=null;db.tab='in'}break}
+    case'site-open':db.cur=d.id;db.sys=(site().systems[0]||{}).id||null;db.tab='in';break;
+    case'site-dup':{const o=db.sites.find(v=>v.id==d.id),c=JSON.parse(JSON.stringify(o));c.id=uid();c.name=o.name+'（複製）';c.systems.forEach(v=>{v.id=uid();v.groups.forEach(g=>g.id=uid())});db.sites.unshift(c);break}
+    case'site-del':if(await sure('この現場を削除します。元に戻せません。よろしいですか？'))db.sites=db.sites.filter(v=>v.id!=d.id);break;
+    case'back':db.cur=null;break;
+    case'tab':db.tab=d.t;break;
+    case'mode':db.mode=d.m;break;
+    case'hide':{const v=+d.v,h=db.hide.includes(v);if(!h&&db.hide.length>=MASTER.sizes.length-1)return;db.hide=h?db.hide.filter(x=>x!==v):db.hide.concat(v);break}
+    case'sys-new':{const n=await ask('系統名（例：室外機A系統）');if(n){const v={id:uid(),name:n,groups:[newGroup(2)]};s.systems.push(v);db.sys=v.id}break}
+    case'sys-open':db.sys=d.id;break;
+    case'sys-ren':{const n=await ask('系統名',y.name);if(n)y.name=n;break}
+    case'sys-dup':{const c=JSON.parse(JSON.stringify(y));c.id=uid();c.name=y.name+'（複製）';c.groups.forEach(g=>g.id=uid());s.systems.push(c);db.sys=c.id;break}
+    case'sys-del':if(await sure('系統「'+y.name+'」を削除します。よろしいですか？')){s.systems=s.systems.filter(v=>v!==y);db.sys=(s.systems[0]||{}).id||null}break;
+    case'g-new':y.groups.push(newGroup(+d.n));break;
+    case'g-dup':{const g=findG(d.g),c=JSON.parse(JSON.stringify(g));c.id=uid();y.groups.splice(y.groups.indexOf(g)+1,0,c);break}
+    case'g-del':if(await sure('この配管組を削除します。よろしいですか？'))y.groups=y.groups.filter(v=>v.id!=d.g);break;
+    case'pitch':{const g=findG(d.g);g.pitch=Math.max(100,g.pitch+(+d.d));break}
+    case'row-go':db.sys=d.id;db.tab='in';break;
+    case'xlsx':await deliverXlsx(s);return;
+    case'print':window.print();return;
+    case'txt':{const {P,H}=summary(s,db.clr);document.getElementById('ex').value=['現場：'+s.name+'／作成日：'+s.created+'／予備用係数：'+s.factor.toFixed(1)+'（バンド：丸井B1／保温外径：因幡電機／余裕'+db.clr+'mm）','','[冷媒管]'].concat(P.map(r=>r.sys+'｜'+r.s+'mm 保温'+r.i+'mm｜'+MASTER.units[r.f].label+'｜必要'+R1(r.len)+'m → 注文'+r.ord+MASTER.units[r.f].unit),['','[吊りバンド]'],H.map(r=>r.sys+'｜'+r.combo+'｜'+(r.band?r.band.name+'（内径'+r.band.id+'）':'該当なし')+'｜必要'+r.req+'個 → 注文'+r.ord+'個')).join('\n');return}
+    case'bk-show':document.getElementById('bk').value=JSON.stringify(db.sites);return;
+    case'bk-load':{try{const v=JSON.parse(document.getElementById('bk').value);if(!Array.isArray(v))throw 0;if(await sure('現在のデータを置き換えて復元します。よろしいですか？')){db.sites=v;db.cur=null}else return}catch(x){document.getElementById('bk').value='バックアップの形式が正しくありません';return}break}
+  }
+  save();render();
+});
+function onSet(e){
+  const el=e.target;if(!el.dataset||!el.dataset.set)return;const f=el.dataset.set,s=site();
+  if(f=='clr'){const v=parseFloat(el.value.replace(',','.'));if(v>=0)db.clr=v}
+  else if(f=='factor')s.factor=+el.value;
+  else if(f=='sort')db.sort=el.value;
+  else{const g=findG(el.dataset.g);if(!g)return;
+    if(f=='pitch'){const v=parseInt(el.value,10);if(v>0)g.pitch=v}
+    else{const p=g.pipes[+el.dataset.i];p[f]=f=='f'?el.value:parseFloat(el.value.replace(',','.'))||0}}
+  save();render();
+}
+$app.addEventListener('input',e=>{if(e.target.tagName=='INPUT')onSet(e)});
+$app.addEventListener('change',e=>{if(e.target.tagName=='SELECT')onSet(e)});
+load();
+</script>
+<script>
+if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{})})}
+</script>
+</body>
+</html>
